@@ -35,6 +35,7 @@ export function App() {
     error: initError,
     initialize,
     fetchComments,
+    checkExistingTickets,
     parseComments,
     createIssues,
     getLabels,
@@ -49,6 +50,9 @@ export function App() {
     new Set(),
   );
   const [parsedIssues, setParsedIssues] = useState<ParsedIssue[]>([]);
+  const [enabledIssueIndices, setEnabledIssueIndices] = useState<Set<number>>(
+    new Set(),
+  );
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [availableLabels, setAvailableLabels] = useState<string[]>([]);
   const [result, setResult] = useState<CreateIssuesResult | null>(null);
@@ -106,15 +110,25 @@ export function App() {
           return;
         }
 
-        setComments(fetchedComments);
-        setSelectedCommentIds(new Set(fetchedComments.map((c) => c.id)));
+        setLoadingMessage("Checking for existing Linear tickets...");
+        const commentsWithTickets = await checkExistingTickets(fetchedComments);
+
+        setComments(commentsWithTickets);
+        // Pre-select only comments without existing tickets
+        setSelectedCommentIds(
+          new Set(
+            commentsWithTickets
+              .filter((c) => !c.hasLinearTicket)
+              .map((c) => c.id),
+          ),
+        );
         setScreen("comments");
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
         setScreen("error");
       }
     },
-    [verify, fetchComments],
+    [verify, fetchComments, checkExistingTickets],
   );
 
   // Handle comment selection complete
@@ -151,6 +165,8 @@ export function App() {
         }
 
         setParsedIssues(issues);
+        // Enable all issues by default
+        setEnabledIssueIndices(new Set(issues.map((_, i) => i)));
         setScreen("issues");
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
@@ -176,8 +192,16 @@ export function App() {
     setScreen("issues");
   }, []);
 
-  const handleDeleteIssue = useCallback((index: number) => {
-    setParsedIssues((prev) => prev.filter((_, i) => i !== index));
+  const handleToggleIssue = useCallback((index: number) => {
+    setEnabledIssueIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
   }, []);
 
   // Handle confirmation
@@ -187,14 +211,18 @@ export function App() {
 
     try {
       const prUrl = `https://github.com/${repoInfo!.owner}/${repoInfo!.repo}/pull/${repoInfo!.prNumber}`;
-      const creationResult = await createIssues(parsedIssues, prUrl);
+      // Only create enabled issues
+      const enabledIssues = parsedIssues.filter((_, i) =>
+        enabledIssueIndices.has(i),
+      );
+      const creationResult = await createIssues(enabledIssues, prUrl);
       setResult(creationResult);
       setScreen("results");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setScreen("error");
     }
-  }, [repoInfo, parsedIssues, createIssues]);
+  }, [repoInfo, parsedIssues, enabledIssueIndices, createIssues]);
 
   // Handle restart
   const handleRestart = useCallback(() => {
@@ -203,6 +231,7 @@ export function App() {
     setComments([]);
     setSelectedCommentIds(new Set());
     setParsedIssues([]);
+    setEnabledIssueIndices(new Set());
     setEditingIndex(null);
     setResult(null);
     setError(null);
@@ -257,8 +286,9 @@ export function App() {
       return (
         <IssueList
           issues={parsedIssues}
+          enabledIndices={enabledIssueIndices}
           onEdit={handleEditIssue}
-          onDelete={handleDeleteIssue}
+          onToggle={handleToggleIssue}
           onConfirm={() => setScreen("confirmation")}
         />
       );
@@ -280,7 +310,7 @@ export function App() {
     case "confirmation":
       return (
         <Confirmation
-          issues={parsedIssues}
+          issues={parsedIssues.filter((_, i) => enabledIssueIndices.has(i))}
           onConfirm={handleConfirm}
           onCancel={() => setScreen("issues")}
         />

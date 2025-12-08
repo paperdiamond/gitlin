@@ -23,6 +23,11 @@ export function useGitlin() {
             throw new Error("Gitlin not initialized");
         return gitlin.fetchAllPRComments(owner, repo, prNumber);
     }, [gitlin]);
+    const checkExistingTickets = useCallback(async (comments) => {
+        if (!gitlin)
+            throw new Error("Gitlin not initialized");
+        return gitlin.checkExistingTickets(comments);
+    }, [gitlin]);
     const parseComments = useCallback(async (comments, context) => {
         if (!gitlin)
             throw new Error("Gitlin not initialized");
@@ -49,6 +54,7 @@ export function useGitlin() {
         isInitialized,
         initialize,
         fetchComments,
+        checkExistingTickets,
         parseComments,
         createIssues,
         getLabels,

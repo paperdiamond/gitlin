@@ -17,6 +17,7 @@ interface UseGitlinReturn {
     repo: string,
     prNumber: number,
   ) => Promise<CommentData[]>;
+  checkExistingTickets: (comments: CommentData[]) => Promise<CommentData[]>;
   parseComments: (
     comments: CommentData[],
     context: { owner: string; repo: string; prNumber?: number },
@@ -51,6 +52,14 @@ export function useGitlin(): UseGitlinReturn {
     async (owner: string, repo: string, prNumber: number) => {
       if (!gitlin) throw new Error("Gitlin not initialized");
       return gitlin.fetchAllPRComments(owner, repo, prNumber);
+    },
+    [gitlin],
+  );
+
+  const checkExistingTickets = useCallback(
+    async (comments: CommentData[]) => {
+      if (!gitlin) throw new Error("Gitlin not initialized");
+      return gitlin.checkExistingTickets(comments);
     },
     [gitlin],
   );
@@ -90,6 +99,7 @@ export function useGitlin(): UseGitlinReturn {
     isInitialized,
     initialize,
     fetchComments,
+    checkExistingTickets,
     parseComments,
     createIssues,
     getLabels,

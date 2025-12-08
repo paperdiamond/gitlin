@@ -1,7 +1,14 @@
-import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { TextInput, Select, MultiSelect } from "@inkjs/ui";
+const FIELDS = [
+    "title",
+    "description",
+    "priority",
+    "effort",
+    "labels",
+];
 const PRIORITY_OPTIONS = [
     { label: "🔴 Urgent - Critical, drop everything", value: "urgent" },
     { label: "🟠 High - Important, do soon", value: "high" },
@@ -15,41 +22,58 @@ const EFFORT_OPTIONS = [
 ];
 export function IssueEditor({ issue, index, availableLabels, onSave, onCancel, }) {
     const [draft, setDraft] = useState({ ...issue });
-    const [field, setField] = useState("title");
+    const [fieldIndex, setFieldIndex] = useState(0);
+    const [isEditing, setIsEditing] = useState(false);
+    const currentField = FIELDS[fieldIndex];
     useInput((input, key) => {
+        if (isEditing) {
+            // In edit mode, only escape exits edit mode
+            if (key.escape) {
+                setIsEditing(false);
+            }
+            return;
+        }
+        // Navigation mode
+        if (key.upArrow || input === "k") {
+            setFieldIndex((prev) => Math.max(0, prev - 1));
+        }
+        if (key.downArrow || input === "j") {
+            setFieldIndex((prev) => Math.min(FIELDS.length - 1, prev + 1));
+        }
+        if (key.return || input === "e") {
+            setIsEditing(true);
+        }
+        if (input === "s") {
+            onSave(index, draft);
+        }
         if (key.escape) {
-            onCancel();
+            // Save changes when escaping
+            onSave(index, draft);
         }
-    });
-    const handleTitleSubmit = (value) => {
+    }, { isActive: true });
+    const handleTextSubmit = (field, value) => {
         if (value.trim()) {
-            setDraft((prev) => ({ ...prev, title: value.trim() }));
+            setDraft((prev) => ({ ...prev, [field]: value.trim() }));
         }
-        setField("description");
-    };
-    const handleDescriptionSubmit = (value) => {
-        if (value.trim()) {
-            setDraft((prev) => ({ ...prev, description: value.trim() }));
-        }
-        setField("priority");
+        setIsEditing(false);
     };
     const handlePrioritySelect = (value) => {
         setDraft((prev) => ({
             ...prev,
             priority: value,
         }));
-        setField("effort");
+        setIsEditing(false);
     };
     const handleEffortSelect = (value) => {
         setDraft((prev) => ({
             ...prev,
             effort: value,
         }));
-        setField("labels");
+        setIsEditing(false);
     };
     const handleLabelsSubmit = (values) => {
         setDraft((prev) => ({ ...prev, labels: values }));
-        onSave(index, { ...draft, labels: values });
+        setIsEditing(false);
     };
     const truncate = (text, maxLength) => {
         if (text.length <= maxLength)
@@ -60,11 +84,29 @@ export function IssueEditor({ issue, index, availableLabels, onSave, onCancel, }
         label: `🏷️  ${label}`,
         value: label,
     }));
-    return (_jsxs(Box, { flexDirection: "column", padding: 1, children: [_jsx(Box, { marginBottom: 1, children: _jsxs(Text, { bold: true, color: "cyan", children: ["\u270F\uFE0F Edit Issue #", index + 1] }) }), _jsx(Box, { marginBottom: 1, children: _jsx(Text, { dimColor: true, children: "\u2328\uFE0F [Esc] Cancel \u2022 [Enter] Next field" }) }), _jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsx(Text, { bold: true, color: field === "title" ? "cyan" : "gray", children: "\uD83D\uDCCC Title:" }), field === "title" ? (_jsx(Box, { children: _jsx(TextInput, { defaultValue: draft.title, onSubmit: handleTitleSubmit }) })) : (_jsxs(Text, { dimColor: true, children: [" ", truncate(draft.title, 60)] }))] }), _jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsx(Text, { bold: true, color: field === "description" ? "cyan" : "gray", children: "\uD83D\uDCDD Description:" }), field === "description" ? (_jsx(Box, { children: _jsx(TextInput, { defaultValue: draft.description, onSubmit: handleDescriptionSubmit }) })) : (_jsxs(Text, { dimColor: true, children: ["   ", truncate(draft.description, 70)] }))] }), _jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsx(Text, { bold: true, color: field === "priority" ? "cyan" : "gray", children: "\uD83C\uDFAF Priority:" }), field === "priority" ? (_jsx(Select, { options: PRIORITY_OPTIONS, defaultValue: draft.priority, onChange: handlePrioritySelect })) : (_jsxs(Text, { dimColor: true, children: ["   ", PRIORITY_OPTIONS.find((p) => p.value === draft.priority)?.label ||
-                                draft.priority] }))] }), _jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsx(Text, { bold: true, color: field === "effort" ? "cyan" : "gray", children: "\u23F1\uFE0F Effort:" }), field === "effort" ? (_jsx(Select, { options: EFFORT_OPTIONS, defaultValue: draft.effort || "medium", onChange: handleEffortSelect })) : (_jsxs(Text, { dimColor: true, children: ["   ", EFFORT_OPTIONS.find((e) => e.value === draft.effort)?.label ||
-                                draft.effort ||
-                                "medium"] }))] }), _jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsx(Text, { bold: true, color: field === "labels" ? "cyan" : "gray", children: "\uD83C\uDFF7\uFE0F Labels:" }), field === "labels" ? (_jsx(Box, { flexDirection: "column", children: labelOptions.length > 0 ? (_jsxs(_Fragment, { children: [_jsx(Text, { dimColor: true, children: "Select labels (Space to toggle, Enter to save):" }), labelOptions.length > 10 && (_jsxs(Text, { dimColor: true, children: ["\u2191\u2193 Scroll to see all ", labelOptions.length, " labels"] })), _jsx(MultiSelect, { options: labelOptions, defaultValue: draft.labels || [], onSubmit: handleLabelsSubmit, visibleOptionCount: 10 })] })) : (_jsxs(Box, { flexDirection: "column", children: [_jsx(Text, { color: "yellow", children: "\u26A0\uFE0F No labels available" }), _jsx(Box, { marginTop: 1, children: _jsx(Text, { dimColor: true, children: "Press Enter to save issue" }) })] })) })) : (_jsxs(Text, { dimColor: true, children: ["   ", draft.labels && draft.labels.length > 0
-                                ? draft.labels.join(", ")
-                                : "(none)"] }))] }), field === "labels" && labelOptions.length === 0 && (_jsx(Box, { marginTop: 1, children: _jsx(Text, { color: "green", children: "\uD83D\uDCBE Press Enter to save issue" }) }))] }));
+    const renderField = (field, isCurrent) => {
+        const isActive = isCurrent && isEditing;
+        switch (field) {
+            case "title":
+                return (_jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsxs(Box, { children: [_jsx(Text, { color: isCurrent ? "cyan" : "gray", children: isCurrent ? "▸ " : "  " }), _jsx(Text, { bold: true, color: isCurrent ? "cyan" : "gray", children: "\uD83D\uDCCC Title:" })] }), isActive ? (_jsx(Box, { marginLeft: 3, children: _jsx(TextInput, { defaultValue: draft.title, onSubmit: (v) => handleTextSubmit("title", v) }) })) : (_jsxs(Text, { dimColor: !isCurrent, children: ["   ", truncate(draft.title, 60)] }))] }));
+            case "description":
+                return (_jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsxs(Box, { children: [_jsx(Text, { color: isCurrent ? "cyan" : "gray", children: isCurrent ? "▸ " : "  " }), _jsx(Text, { bold: true, color: isCurrent ? "cyan" : "gray", children: "\uD83D\uDCDD Description:" })] }), isActive ? (_jsx(Box, { marginLeft: 3, children: _jsx(TextInput, { defaultValue: draft.description, onSubmit: (v) => handleTextSubmit("description", v) }) })) : (_jsxs(Text, { dimColor: !isCurrent, children: ["   ", truncate(draft.description, 60)] }))] }));
+            case "priority":
+                return (_jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsxs(Box, { children: [_jsx(Text, { color: isCurrent ? "cyan" : "gray", children: isCurrent ? "▸ " : "  " }), _jsx(Text, { bold: true, color: isCurrent ? "cyan" : "gray", children: "\uD83C\uDFAF Priority:" })] }), isActive ? (_jsx(Box, { marginLeft: 3, children: _jsx(Select, { options: PRIORITY_OPTIONS, defaultValue: draft.priority, onChange: handlePrioritySelect }) })) : (_jsxs(Text, { dimColor: !isCurrent, children: ["   ", PRIORITY_OPTIONS.find((p) => p.value === draft.priority)
+                                    ?.label || draft.priority] }))] }));
+            case "effort":
+                return (_jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsxs(Box, { children: [_jsx(Text, { color: isCurrent ? "cyan" : "gray", children: isCurrent ? "▸ " : "  " }), _jsx(Text, { bold: true, color: isCurrent ? "cyan" : "gray", children: "\u23F1\uFE0F Effort:" })] }), isActive ? (_jsx(Box, { marginLeft: 3, children: _jsx(Select, { options: EFFORT_OPTIONS, defaultValue: draft.effort || "medium", onChange: handleEffortSelect }) })) : (_jsxs(Text, { dimColor: !isCurrent, children: ["   ", EFFORT_OPTIONS.find((e) => e.value === draft.effort)?.label ||
+                                    draft.effort ||
+                                    "medium"] }))] }));
+            case "labels":
+                return (_jsxs(Box, { flexDirection: "column", marginBottom: 1, children: [_jsxs(Box, { children: [_jsx(Text, { color: isCurrent ? "cyan" : "gray", children: isCurrent ? "▸ " : "  " }), _jsx(Text, { bold: true, color: isCurrent ? "cyan" : "gray", children: "\uD83C\uDFF7\uFE0F Labels:" })] }), isActive ? (_jsx(Box, { flexDirection: "column", marginLeft: 3, children: labelOptions.length > 0 ? (_jsxs(_Fragment, { children: [_jsx(Text, { dimColor: true, children: "Space to toggle, Enter to confirm:" }), _jsx(MultiSelect, { options: labelOptions, defaultValue: draft.labels || [], onSubmit: handleLabelsSubmit, visibleOptionCount: 8 })] })) : (_jsx(Box, { children: _jsx(Text, { color: "yellow", children: "No labels available" }) })) })) : (_jsxs(Text, { dimColor: !isCurrent, children: ["   ", draft.labels && draft.labels.length > 0
+                                    ? draft.labels.slice(0, 3).join(", ") +
+                                        (draft.labels.length > 3
+                                            ? ` +${draft.labels.length - 3}`
+                                            : "")
+                                    : "(none)"] }))] }));
+        }
+    };
+    return (_jsxs(Box, { flexDirection: "column", padding: 1, children: [_jsx(Box, { marginBottom: 1, children: _jsxs(Text, { bold: true, color: "cyan", children: ["\u270F\uFE0F Edit Issue #", index + 1] }) }), _jsxs(Box, { marginBottom: 1, flexDirection: "column", children: [_jsx(Text, { dimColor: true, children: "\u2328\uFE0F [\u2191\u2193] Navigate \u2022 [Enter/e] Edit field \u2022 [s] Save \u2022 [Esc] Save & back" }), isEditing && (_jsx(Text, { color: "yellow", children: "\uD83D\uDCDD Editing - Press Enter to confirm, Esc to cancel" }))] }), FIELDS.map((field, idx) => (_jsx(Box, { children: renderField(field, idx === fieldIndex) }, field))), _jsx(Box, { marginTop: 1, borderStyle: "round", borderColor: "green", paddingX: 2, paddingY: 1, children: _jsx(Text, { color: "green", children: "\uD83D\uDCBE Press 's' to save changes" }) })] }));
 }
 //# sourceMappingURL=IssueEditor.js.map

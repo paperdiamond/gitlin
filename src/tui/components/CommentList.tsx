@@ -83,6 +83,9 @@ export function CommentList({
         <Text dimColor>
           ⌨️ [Space] Toggle • [a] All • [n] None • [Enter] Continue • [Esc] Back
         </Text>
+        <Text dimColor>
+          📝 Review • 💭 Issue • <Text color="blue">🎫 Has Linear ticket</Text>
+        </Text>
         {comments.length > VISIBLE_COUNT && (
           <Text dimColor>↑↓ Scroll to see all {comments.length} comments</Text>
         )}
@@ -96,6 +99,7 @@ export function CommentList({
           const isSelected = selectedIds.has(comment.id);
           const isCursor = actualIndex === cursorIndex;
           const typeEmoji = comment.type === "review" ? "📝" : "💭";
+          const hasTicket = comment.hasLinearTicket;
 
           return (
             <Box key={comment.id}>
@@ -107,8 +111,9 @@ export function CommentList({
               </Text>
               <Text color={isCursor ? "cyan" : undefined}>
                 {" "}
-                <Text dimColor={!isSelected}>{typeEmoji}</Text>{" "}
-                {truncate(comment.body, 55)}
+                <Text dimColor={!isSelected}>{typeEmoji}</Text>
+                {hasTicket && <Text color="blue"> 🎫</Text>}{" "}
+                {truncate(comment.body, hasTicket ? 50 : 55)}
               </Text>
             </Box>
           );

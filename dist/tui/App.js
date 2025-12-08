@@ -11,13 +11,14 @@ import { Confirmation } from "./components/Confirmation.js";
 import { Results } from "./components/Results.js";
 export function App() {
     const { exit } = useApp();
-    const { isInitialized, error: initError, initialize, fetchComments, parseComments, createIssues, getLabels, verify, } = useGitlin();
+    const { isInitialized, error: initError, initialize, fetchComments, checkExistingTickets, parseComments, createIssues, getLabels, verify, } = useGitlin();
     // App state
     const [screen, setScreen] = useState("welcome");
     const [repoInfo, setRepoInfo] = useState(null);
     const [comments, setComments] = useState([]);
     const [selectedCommentIds, setSelectedCommentIds] = useState(new Set());
     const [parsedIssues, setParsedIssues] = useState([]);
+    const [enabledIssueIndices, setEnabledIssueIndices] = useState(new Set());
     const [editingIndex, setEditingIndex] = useState(null);
     const [availableLabels, setAvailableLabels] = useState([]);
     const [result, setResult] = useState(null);
@@ -71,15 +72,20 @@ export function App() {
                 setScreen("error");
                 return;
             }
-            setComments(fetchedComments);
-            setSelectedCommentIds(new Set(fetchedComments.map((c) => c.id)));
+            setLoadingMessage("Checking for existing Linear tickets...");
+            const commentsWithTickets = await checkExistingTickets(fetchedComments);
+            setComments(commentsWithTickets);
+            // Pre-select only comments without existing tickets
+            setSelectedCommentIds(new Set(commentsWithTickets
+                .filter((c) => !c.hasLinearTicket)
+                .map((c) => c.id)));
             setScreen("comments");
         }
         catch (err) {
             setError(err instanceof Error ? err.message : String(err));
             setScreen("error");
         }
-    }, [verify, fetchComments]);
+    }, [verify, fetchComments, checkExistingTickets]);
     // Handle comment selection complete
     const handleCommentsSelected = useCallback(async (selectedIds) => {
         if (selectedIds.size === 0) {
@@ -107,6 +113,8 @@ export function App() {
                 return;
             }
             setParsedIssues(issues);
+            // Enable all issues by default
+            setEnabledIssueIndices(new Set(issues.map((_, i) => i)));
             setScreen("issues");
         }
         catch (err) {
@@ -128,8 +136,17 @@ export function App() {
         setEditingIndex(null);
         setScreen("issues");
     }, []);
-    const handleDeleteIssue = useCallback((index) => {
-        setParsedIssues((prev) => prev.filter((_, i) => i !== index));
+    const handleToggleIssue = useCallback((index) => {
+        setEnabledIssueIndices((prev) => {
+            const next = new Set(prev);
+            if (next.has(index)) {
+                next.delete(index);
+            }
+            else {
+                next.add(index);
+            }
+            return next;
+        });
     }, []);
     // Handle confirmation
     const handleConfirm = useCallback(async () => {
@@ -137,7 +154,9 @@ export function App() {
         setLoadingMessage("Creating issues in Linear...");
         try {
             const prUrl = `https://github.com/${repoInfo.owner}/${repoInfo.repo}/pull/${repoInfo.prNumber}`;
-            const creationResult = await createIssues(parsedIssues, prUrl);
+            // Only create enabled issues
+            const enabledIssues = parsedIssues.filter((_, i) => enabledIssueIndices.has(i));
+            const creationResult = await createIssues(enabledIssues, prUrl);
             setResult(creationResult);
             setScreen("results");
         }
@@ -145,7 +164,7 @@ export function App() {
             setError(err instanceof Error ? err.message : String(err));
             setScreen("error");
         }
-    }, [repoInfo, parsedIssues, createIssues]);
+    }, [repoInfo, parsedIssues, enabledIssueIndices, createIssues]);
     // Handle restart
     const handleRestart = useCallback(() => {
         setScreen("welcome");
@@ -153,6 +172,7 @@ export function App() {
         setComments([]);
         setSelectedCommentIds(new Set());
         setParsedIssues([]);
+        setEnabledIssueIndices(new Set());
         setEditingIndex(null);
         setResult(null);
         setError(null);
@@ -176,14 +196,14 @@ export function App() {
         case "comments":
             return (_jsx(CommentList, { comments: comments, selectedIds: selectedCommentIds, onSubmit: handleCommentsSelected }));
         case "issues":
-            return (_jsx(IssueList, { issues: parsedIssues, onEdit: handleEditIssue, onDelete: handleDeleteIssue, onConfirm: () => setScreen("confirmation") }));
+            return (_jsx(IssueList, { issues: parsedIssues, enabledIndices: enabledIssueIndices, onEdit: handleEditIssue, onToggle: handleToggleIssue, onConfirm: () => setScreen("confirmation") }));
         case "editing":
             return editingIndex !== null ? (_jsx(IssueEditor, { issue: parsedIssues[editingIndex], index: editingIndex, availableLabels: availableLabels, onSave: handleSaveIssue, onCancel: () => {
                     setEditingIndex(null);
                     setScreen("issues");
                 } })) : null;
         case "confirmation":
-            return (_jsx(Confirmation, { issues: parsedIssues, onConfirm: handleConfirm, onCancel: () => setScreen("issues") }));
+            return (_jsx(Confirmation, { issues: parsedIssues.filter((_, i) => enabledIssueIndices.has(i)), onConfirm: handleConfirm, onCancel: () => setScreen("issues") }));
         case "results":
             return result ? (_jsx(Results, { result: result, onRestart: handleRestart, onExit: exit })) : null;
         case "error":

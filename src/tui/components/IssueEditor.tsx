@@ -11,7 +11,15 @@ interface IssueEditorProps {
   onCancel: () => void;
 }
 
-type EditField = "title" | "description" | "priority" | "effort" | "labels";
+type FieldName = "title" | "description" | "priority" | "effort" | "labels";
+
+const FIELDS: FieldName[] = [
+  "title",
+  "description",
+  "priority",
+  "effort",
+  "labels",
+];
 
 const PRIORITY_OPTIONS = [
   { label: "🔴 Urgent - Critical, drop everything", value: "urgent" },
@@ -31,29 +39,47 @@ export function IssueEditor({
   index,
   availableLabels,
   onSave,
-  onCancel,
 }: IssueEditorProps) {
   const [draft, setDraft] = useState<ParsedIssue>({ ...issue });
-  const [field, setField] = useState<EditField>("title");
+  const [fieldIndex, setFieldIndex] = useState(0);
+  const [isEditing, setIsEditing] = useState(false);
 
-  useInput((input, key) => {
-    if (key.escape) {
-      onCancel();
-    }
-  });
+  useInput(
+    (input, key) => {
+      if (isEditing) {
+        // In edit mode, only escape exits edit mode
+        if (key.escape) {
+          setIsEditing(false);
+        }
+        return;
+      }
 
-  const handleTitleSubmit = (value: string) => {
+      // Navigation mode
+      if (key.upArrow || input === "k") {
+        setFieldIndex((prev) => Math.max(0, prev - 1));
+      }
+      if (key.downArrow || input === "j") {
+        setFieldIndex((prev) => Math.min(FIELDS.length - 1, prev + 1));
+      }
+      if (key.return || input === "e") {
+        setIsEditing(true);
+      }
+      if (input === "s") {
+        onSave(index, draft);
+      }
+      if (key.escape) {
+        // Save changes when escaping
+        onSave(index, draft);
+      }
+    },
+    { isActive: true },
+  );
+
+  const handleTextSubmit = (field: "title" | "description", value: string) => {
     if (value.trim()) {
-      setDraft((prev) => ({ ...prev, title: value.trim() }));
+      setDraft((prev) => ({ ...prev, [field]: value.trim() }));
     }
-    setField("description");
-  };
-
-  const handleDescriptionSubmit = (value: string) => {
-    if (value.trim()) {
-      setDraft((prev) => ({ ...prev, description: value.trim() }));
-    }
-    setField("priority");
+    setIsEditing(false);
   };
 
   const handlePrioritySelect = (value: string) => {
@@ -61,7 +87,7 @@ export function IssueEditor({
       ...prev,
       priority: value as ParsedIssue["priority"],
     }));
-    setField("effort");
+    setIsEditing(false);
   };
 
   const handleEffortSelect = (value: string) => {
@@ -69,12 +95,12 @@ export function IssueEditor({
       ...prev,
       effort: value as ParsedIssue["effort"],
     }));
-    setField("labels");
+    setIsEditing(false);
   };
 
   const handleLabelsSubmit = (values: string[]) => {
     setDraft((prev) => ({ ...prev, labels: values }));
-    onSave(index, { ...draft, labels: values });
+    setIsEditing(false);
   };
 
   const truncate = (text: string, maxLength: number) => {
@@ -87,6 +113,168 @@ export function IssueEditor({
     value: label,
   }));
 
+  const renderField = (field: FieldName, isCurrent: boolean) => {
+    const isActive = isCurrent && isEditing;
+
+    switch (field) {
+      case "title":
+        return (
+          <Box flexDirection="column" marginBottom={1}>
+            <Box>
+              <Text color={isCurrent ? "cyan" : "gray"}>
+                {isCurrent ? "▸ " : "  "}
+              </Text>
+              <Text bold color={isCurrent ? "cyan" : "gray"}>
+                📌 Title:
+              </Text>
+            </Box>
+            {isActive ? (
+              <Box marginLeft={3}>
+                <TextInput
+                  defaultValue={draft.title}
+                  onSubmit={(v) => handleTextSubmit("title", v)}
+                />
+              </Box>
+            ) : (
+              <Text dimColor={!isCurrent}>
+                {"   "}
+                {truncate(draft.title, 60)}
+              </Text>
+            )}
+          </Box>
+        );
+
+      case "description":
+        return (
+          <Box flexDirection="column" marginBottom={1}>
+            <Box>
+              <Text color={isCurrent ? "cyan" : "gray"}>
+                {isCurrent ? "▸ " : "  "}
+              </Text>
+              <Text bold color={isCurrent ? "cyan" : "gray"}>
+                📝 Description:
+              </Text>
+            </Box>
+            {isActive ? (
+              <Box marginLeft={3}>
+                <TextInput
+                  defaultValue={draft.description}
+                  onSubmit={(v) => handleTextSubmit("description", v)}
+                />
+              </Box>
+            ) : (
+              <Text dimColor={!isCurrent}>
+                {"   "}
+                {truncate(draft.description, 60)}
+              </Text>
+            )}
+          </Box>
+        );
+
+      case "priority":
+        return (
+          <Box flexDirection="column" marginBottom={1}>
+            <Box>
+              <Text color={isCurrent ? "cyan" : "gray"}>
+                {isCurrent ? "▸ " : "  "}
+              </Text>
+              <Text bold color={isCurrent ? "cyan" : "gray"}>
+                🎯 Priority:
+              </Text>
+            </Box>
+            {isActive ? (
+              <Box marginLeft={3}>
+                <Select
+                  options={PRIORITY_OPTIONS}
+                  defaultValue={draft.priority}
+                  onChange={handlePrioritySelect}
+                />
+              </Box>
+            ) : (
+              <Text dimColor={!isCurrent}>
+                {"   "}
+                {PRIORITY_OPTIONS.find((p) => p.value === draft.priority)
+                  ?.label || draft.priority}
+              </Text>
+            )}
+          </Box>
+        );
+
+      case "effort":
+        return (
+          <Box flexDirection="column" marginBottom={1}>
+            <Box>
+              <Text color={isCurrent ? "cyan" : "gray"}>
+                {isCurrent ? "▸ " : "  "}
+              </Text>
+              <Text bold color={isCurrent ? "cyan" : "gray"}>
+                ⏱️ Effort:
+              </Text>
+            </Box>
+            {isActive ? (
+              <Box marginLeft={3}>
+                <Select
+                  options={EFFORT_OPTIONS}
+                  defaultValue={draft.effort || "medium"}
+                  onChange={handleEffortSelect}
+                />
+              </Box>
+            ) : (
+              <Text dimColor={!isCurrent}>
+                {"   "}
+                {EFFORT_OPTIONS.find((e) => e.value === draft.effort)?.label ||
+                  draft.effort ||
+                  "medium"}
+              </Text>
+            )}
+          </Box>
+        );
+
+      case "labels":
+        return (
+          <Box flexDirection="column" marginBottom={1}>
+            <Box>
+              <Text color={isCurrent ? "cyan" : "gray"}>
+                {isCurrent ? "▸ " : "  "}
+              </Text>
+              <Text bold color={isCurrent ? "cyan" : "gray"}>
+                🏷️ Labels:
+              </Text>
+            </Box>
+            {isActive ? (
+              <Box flexDirection="column" marginLeft={3}>
+                {labelOptions.length > 0 ? (
+                  <>
+                    <Text dimColor>Space to toggle, Enter to confirm:</Text>
+                    <MultiSelect
+                      options={labelOptions}
+                      defaultValue={draft.labels || []}
+                      onSubmit={handleLabelsSubmit}
+                      visibleOptionCount={8}
+                    />
+                  </>
+                ) : (
+                  <Box>
+                    <Text color="yellow">No labels available</Text>
+                  </Box>
+                )}
+              </Box>
+            ) : (
+              <Text dimColor={!isCurrent}>
+                {"   "}
+                {draft.labels && draft.labels.length > 0
+                  ? draft.labels.slice(0, 3).join(", ") +
+                    (draft.labels.length > 3
+                      ? ` +${draft.labels.length - 3}`
+                      : "")
+                  : "(none)"}
+              </Text>
+            )}
+          </Box>
+        );
+    }
+  };
+
   return (
     <Box flexDirection="column" padding={1}>
       <Box marginBottom={1}>
@@ -95,141 +283,30 @@ export function IssueEditor({
         </Text>
       </Box>
 
-      <Box marginBottom={1}>
-        <Text dimColor>⌨️ [Esc] Cancel • [Enter] Next field</Text>
-      </Box>
-
-      {/* Title */}
-      <Box flexDirection="column" marginBottom={1}>
-        <Text bold color={field === "title" ? "cyan" : "gray"}>
-          📌 Title:
+      <Box marginBottom={1} flexDirection="column">
+        <Text dimColor>
+          ⌨️ [↑↓] Navigate • [Enter/e] Edit field • [s] Save • [Esc] Save & back
         </Text>
-        {field === "title" ? (
-          <Box>
-            <TextInput
-              defaultValue={draft.title}
-              onSubmit={handleTitleSubmit}
-            />
-          </Box>
-        ) : (
-          <Text dimColor> {truncate(draft.title, 60)}</Text>
-        )}
-      </Box>
-
-      {/* Description */}
-      <Box flexDirection="column" marginBottom={1}>
-        <Text bold color={field === "description" ? "cyan" : "gray"}>
-          📝 Description:
-        </Text>
-        {field === "description" ? (
-          <Box>
-            <TextInput
-              defaultValue={draft.description}
-              onSubmit={handleDescriptionSubmit}
-            />
-          </Box>
-        ) : (
-          <Text dimColor>
-            {"   "}
-            {truncate(draft.description, 70)}
+        {isEditing && (
+          <Text color="yellow">
+            📝 Editing - Press Enter to confirm, Esc to cancel
           </Text>
         )}
       </Box>
 
-      {/* Priority */}
-      <Box flexDirection="column" marginBottom={1}>
-        <Text bold color={field === "priority" ? "cyan" : "gray"}>
-          🎯 Priority:
-        </Text>
-        {field === "priority" ? (
-          <Select
-            options={PRIORITY_OPTIONS}
-            defaultValue={draft.priority}
-            onChange={handlePrioritySelect}
-          />
-        ) : (
-          <Text dimColor>
-            {"   "}
-            {PRIORITY_OPTIONS.find((p) => p.value === draft.priority)?.label ||
-              draft.priority}
-          </Text>
-        )}
-      </Box>
+      {FIELDS.map((field, idx) => (
+        <Box key={field}>{renderField(field, idx === fieldIndex)}</Box>
+      ))}
 
-      {/* Effort */}
-      <Box flexDirection="column" marginBottom={1}>
-        <Text bold color={field === "effort" ? "cyan" : "gray"}>
-          ⏱️ Effort:
-        </Text>
-        {field === "effort" ? (
-          <Select
-            options={EFFORT_OPTIONS}
-            defaultValue={draft.effort || "medium"}
-            onChange={handleEffortSelect}
-          />
-        ) : (
-          <Text dimColor>
-            {"   "}
-            {EFFORT_OPTIONS.find((e) => e.value === draft.effort)?.label ||
-              draft.effort ||
-              "medium"}
-          </Text>
-        )}
+      <Box
+        marginTop={1}
+        borderStyle="round"
+        borderColor="green"
+        paddingX={2}
+        paddingY={1}
+      >
+        <Text color="green">💾 Press 's' to save changes</Text>
       </Box>
-
-      {/* Labels */}
-      <Box flexDirection="column" marginBottom={1}>
-        <Text bold color={field === "labels" ? "cyan" : "gray"}>
-          🏷️ Labels:
-        </Text>
-        {field === "labels" ? (
-          <Box flexDirection="column">
-            {labelOptions.length > 0 ? (
-              <>
-                <Text dimColor>
-                  Select labels (Space to toggle, Enter to save):
-                </Text>
-                {labelOptions.length > 10 && (
-                  <Text dimColor>
-                    ↑↓ Scroll to see all {labelOptions.length} labels
-                  </Text>
-                )}
-                <MultiSelect
-                  options={labelOptions}
-                  defaultValue={draft.labels || []}
-                  onSubmit={handleLabelsSubmit}
-                  visibleOptionCount={10}
-                />
-              </>
-            ) : (
-              <Box flexDirection="column">
-                <Text color="yellow">⚠️ No labels available</Text>
-                <Box marginTop={1}>
-                  <Text dimColor>Press Enter to save issue</Text>
-                </Box>
-              </Box>
-            )}
-          </Box>
-        ) : (
-          <Text dimColor>
-            {"   "}
-            {draft.labels && draft.labels.length > 0
-              ? draft.labels.join(", ")
-              : "(none)"}
-          </Text>
-        )}
-      </Box>
-
-      {field === "labels" && labelOptions.length === 0 && (
-        <Box marginTop={1}>
-          <Text
-            color="green"
-            // Handle enter to save when no labels available
-          >
-            💾 Press Enter to save issue
-          </Text>
-        </Box>
-      )}
     </Box>
   );
 }

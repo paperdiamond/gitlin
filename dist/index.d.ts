@@ -59,6 +59,11 @@ export declare class Gitlin {
      * Create issues in Linear - exposed for TUI
      */
     createIssues(issues: import("./types.js").ParsedIssue[], prUrl?: string): Promise<import("./types.js").CreateIssuesResult>;
+    /**
+     * Check which comments already have Linear tickets
+     * Returns comments with hasLinearTicket and linearUrl populated
+     */
+    checkExistingTickets(comments: CommentData[]): Promise<CommentData[]>;
 }
 /**
  * Main entry point for GitHub Action

@@ -4,8 +4,9 @@ import type { ParsedIssue } from "../../types.js";
 
 interface IssueListProps {
   issues: ParsedIssue[];
+  enabledIndices: Set<number>;
   onEdit: (index: number) => void;
-  onDelete: (index: number) => void;
+  onToggle: (index: number) => void;
   onConfirm: () => void;
 }
 
@@ -28,11 +29,13 @@ const VISIBLE_COUNT = 8;
 
 export function IssueList({
   issues,
+  enabledIndices,
   onEdit,
-  onDelete,
+  onToggle,
   onConfirm,
 }: IssueListProps) {
   const [cursorIndex, setCursorIndex] = useState(0);
+  const enabledCount = enabledIndices.size;
 
   // Calculate visible window
   const startIndex = Math.max(
@@ -55,13 +58,10 @@ export function IssueList({
     if (key.return || input === "e") {
       onEdit(cursorIndex);
     }
-    if (input === "d") {
-      if (issues.length > 1) {
-        onDelete(cursorIndex);
-        setCursorIndex((prev) => Math.min(prev, issues.length - 2));
-      }
+    if (input === " " || input === "t") {
+      onToggle(cursorIndex);
     }
-    if (input === "c") {
+    if (input === "c" && enabledCount > 0) {
       onConfirm();
     }
   });
@@ -77,12 +77,15 @@ export function IssueList({
         <Text bold color="cyan">
           📋 Parsed Issues
         </Text>
-        <Text dimColor> ({issues.length} issues ready)</Text>
+        <Text dimColor>
+          {" "}
+          ({enabledCount}/{issues.length} enabled)
+        </Text>
       </Box>
 
       <Box marginBottom={1} flexDirection="column">
         <Text dimColor>
-          ⌨️ [Enter/e] Edit • [d] Delete • [c] Create All • [Esc] Back
+          ⌨️ [Space/t] Toggle • [Enter/e] Edit • [c] Create • [Esc] Back
         </Text>
         {issues.length > VISIBLE_COUNT && (
           <Text dimColor>↑↓ Scroll to see all {issues.length} issues</Text>
@@ -95,6 +98,7 @@ export function IssueList({
         {visibleIssues.map((issue, visibleIndex) => {
           const actualIndex = startIndex + visibleIndex;
           const isCursor = actualIndex === cursorIndex;
+          const isEnabled = enabledIndices.has(actualIndex);
           const priorityConfig =
             PRIORITY_CONFIG[issue.priority.toLowerCase()] ||
             PRIORITY_CONFIG.medium;
@@ -108,14 +112,25 @@ export function IssueList({
                 <Text color={isCursor ? "cyan" : undefined}>
                   {isCursor ? "▸ " : "  "}
                 </Text>
-                <Text>{priorityConfig.emoji} </Text>
-                <Text bold color={isCursor ? "cyan" : undefined}>
-                  {truncate(issue.title, 50)}
+                <Text color={isEnabled ? "green" : "gray"}>
+                  {isEnabled ? "☑" : "☐"}{" "}
+                </Text>
+                <Text dimColor={!isEnabled}>{priorityConfig.emoji} </Text>
+                <Text
+                  bold={isEnabled}
+                  dimColor={!isEnabled}
+                  color={isCursor ? "cyan" : undefined}
+                >
+                  {truncate(issue.title, 45)}
                 </Text>
               </Box>
-              <Box marginLeft={4}>
-                <Text color={priorityConfig.color}>[{issue.priority}]</Text>
-                {effortEmoji && <Text> {effortEmoji}</Text>}
+              <Box marginLeft={5}>
+                <Text dimColor={!isEnabled} color={priorityConfig.color}>
+                  [{issue.priority}]
+                </Text>
+                {effortEmoji && (
+                  <Text dimColor={!isEnabled}> {effortEmoji}</Text>
+                )}
                 {issue.labels && issue.labels.length > 0 && (
                   <Text dimColor>
                     {" "}
@@ -133,11 +148,20 @@ export function IssueList({
         <Text dimColor> ↓ {issues.length - endIndex} more below...</Text>
       )}
 
-      <Box marginTop={1} borderStyle="round" borderColor="green" paddingX={1}>
-        <Text color="green">
-          🚀 Press 'c' to create {issues.length} issue
-          {issues.length !== 1 ? "s" : ""} in Linear
-        </Text>
+      <Box
+        marginTop={1}
+        borderStyle="round"
+        borderColor={enabledCount > 0 ? "green" : "gray"}
+        paddingX={1}
+      >
+        {enabledCount > 0 ? (
+          <Text color="green">
+            🚀 Press 'c' to create {enabledCount} issue
+            {enabledCount !== 1 ? "s" : ""} in Linear
+          </Text>
+        ) : (
+          <Text color="yellow">⚠️ Enable at least one issue to create</Text>
+        )}
       </Box>
     </Box>
   );

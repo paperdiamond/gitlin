@@ -351,6 +351,22 @@ export class Gitlin {
   ) {
     return this.linearClient.createIssues(issues, prUrl);
   }
+
+  /**
+   * Check which comments already have Linear tickets
+   * Returns comments with hasLinearTicket and linearUrl populated
+   */
+  async checkExistingTickets(comments: CommentData[]): Promise<CommentData[]> {
+    const commentUrls = comments.map((c) => c.htmlUrl);
+    const existingTickets =
+      await this.linearClient.findIssuesByCommentUrls(commentUrls);
+
+    return comments.map((comment) => ({
+      ...comment,
+      hasLinearTicket: existingTickets.has(comment.htmlUrl),
+      linearUrl: existingTickets.get(comment.htmlUrl),
+    }));
+  }
 }
 
 /**

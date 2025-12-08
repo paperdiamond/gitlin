@@ -6,6 +6,7 @@ interface UseGitlinReturn {
     isInitialized: boolean;
     initialize: () => void;
     fetchComments: (owner: string, repo: string, prNumber: number) => Promise<CommentData[]>;
+    checkExistingTickets: (comments: CommentData[]) => Promise<CommentData[]>;
     parseComments: (comments: CommentData[], context: {
         owner: string;
         repo: string;

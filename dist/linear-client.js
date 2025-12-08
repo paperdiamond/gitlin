@@ -24,6 +24,35 @@ export class LinearClient {
         return issues.nodes;
     }
     /**
+     * Find existing issues that reference specific comment URLs
+     * Returns a map of comment URL -> Linear issue URL
+     */
+    async findIssuesByCommentUrls(commentUrls) {
+        const result = new Map();
+        // Search for issues containing any of these comment URLs
+        // We'll do a broad search first and then filter
+        try {
+            const issues = await this.client.issues({
+                filter: {
+                    team: { id: { eq: this.config.linearTeamId } },
+                },
+                first: 100,
+            });
+            for (const issue of issues.nodes) {
+                const description = issue.description || "";
+                for (const url of commentUrls) {
+                    if (description.includes(url)) {
+                        result.set(url, issue.url);
+                    }
+                }
+            }
+        }
+        catch (error) {
+            console.warn(`Failed to search for existing issues: ${error}`);
+        }
+        return result;
+    }
+    /**
      * Create multiple Linear issues from parsed data
      */
     async createIssues(issues, prUrl) {
