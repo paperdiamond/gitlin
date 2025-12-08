@@ -6,11 +6,6 @@ on:
   pull_request_review_comment:
     types: [created]
 
-# Prevent duplicate runs for the same comment
-concurrency:
-  group: gitlin-${{ github.event.comment.id }}
-  cancel-in-progress: false
-
 jobs:
   create-issues:
     # Only run if comment contains the trigger
@@ -25,68 +20,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check comment resolution status
-        if: github.event.pull_request_review_comment
-        id: resolution
-        uses: actions/github-script@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          script: |
-            const query = `
-              query($owner: String!, $repo: String!, $pr: Int!) {
-                repository(owner: $owner, name: $repo) {
-                  pullRequest(number: $pr) {
-                    reviewThreads(first: 100) {
-                      nodes {
-                        comments(first: 1) {
-                          nodes {
-                            id
-                          }
-                        }
-                        isResolved
-                      }
-                    }
-                  }
-                }
-              }
-            `;
+          version: 9
 
-            const result = await github.graphql(query, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pr: context.issue.number
-            });
-
-            // Find the thread containing our comment
-            const commentNodeId = context.payload.comment.node_id;
-            const thread = result.repository.pullRequest.reviewThreads.nodes
-              .find(t => t.comments.nodes.some(c => c.id === commentNodeId));
-
-            return thread ? thread.isResolved : false;
-
-      - name: Post skip message if resolved
-        if: github.event.pull_request_review_comment && steps.resolution.outputs.result == 'true'
-        uses: actions/github-script@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          script: |
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: '✅ This comment thread is already resolved. Skipping issue creation. If you still want to create an issue, unresolve the thread and comment `/create-issues` again.'
-            });
+          node-version: "20"
+          cache: "pnpm"
 
-            await github.rest.reactions.createForIssueComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              comment_id: context.payload.comment.id,
-              content: '+1'
-            });
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-      - name: Skip if resolved
-        if: github.event.pull_request_review_comment && steps.resolution.outputs.result == 'true'
-        run: |
-          echo "Comment is from a resolved thread. Skipping issue creation."
-          exit 0
+      - name: Build
+        run: pnpm build
 
       - name: Get PR details (if PR comment)
         if: github.event.issue.pull_request
@@ -104,23 +53,6 @@ jobs:
               body: pr.data.body || '',
               number: context.issue.number
             };
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm build
 
       - name: Run Gitlin Bot
         env:

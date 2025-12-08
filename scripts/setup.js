@@ -147,7 +147,8 @@ async function main() {
   console.log("\n\n✅ Setup complete!");
   console.log("\nNext steps:");
   console.log("  1. Make sure all secrets are configured");
-  console.log('  2. Comment "/create-issues" on any PR to test it out');
+  console.log('  2. Comment "/create-issues" on any PR to use the GitHub Action');
+  console.log("  3. Or run 'pnpm run tui' for interactive issue creation");
   console.log("\nDocumentation: https://github.com/paperdiamond/gitlin\n");
 
   rl.close();
@@ -234,7 +235,7 @@ jobs:
 }
 
 async function addSecrets(targetDir) {
-  console.log("\nEnter your API keys (they will be securely added to GitHub):\n");
+  console.log("\nEnter your API keys (they will be added to GitHub secrets AND local .env):\n");
 
   const linearApiKey = await rl.question("  LINEAR_API_KEY (from https://linear.app/settings/api): ");
 
@@ -290,6 +291,18 @@ async function addSecrets(targetDir) {
     return;
   }
 
+  // Get GitHub token for local TUI use
+  let githubToken = "";
+  try {
+    // Try to get token from gh CLI
+    githubToken = execSync("gh auth token", { encoding: "utf-8" }).trim();
+    console.log("\n  ✅ Using GitHub token from gh CLI");
+  } catch {
+    console.log("\n  Could not get GitHub token from gh CLI.");
+    githubToken = await rl.question("  GITHUB_TOKEN (Personal Access Token with repo scope): ");
+  }
+
+  // Add to GitHub secrets
   try {
     console.log("\n  Adding secrets to GitHub...");
     execSync(`gh secret set LINEAR_API_KEY --body "${linearApiKey}"`, {
@@ -304,12 +317,41 @@ async function addSecrets(targetDir) {
       cwd: targetDir,
       stdio: "ignore",
     });
-    console.log("  ✅ Secrets added successfully!");
+    console.log("  ✅ GitHub secrets added successfully!");
   } catch (error) {
-    console.error("\n❌ Failed to add secrets:", error.message);
+    console.error("\n❌ Failed to add GitHub secrets:", error.message);
     console.log(
       "\nPlease add them manually at your repository's secrets page.",
     );
+  }
+
+  // Create local .env file for TUI
+  try {
+    const envContent = `# gitlin configuration (created by setup)
+# DO NOT COMMIT THIS FILE
+
+LINEAR_API_KEY=${linearApiKey}
+LINEAR_TEAM_ID=${linearTeamId}
+ANTHROPIC_API_KEY=${anthropicApiKey}
+GITHUB_TOKEN=${githubToken}
+`;
+
+    const envPath = join(gitlinDir, ".env");
+    writeFileSync(envPath, envContent);
+    console.log("  ✅ Local .env file created for TUI usage");
+
+    // Ensure .env is in .gitignore
+    const gitignorePath = join(gitlinDir, ".gitignore");
+    let gitignore = "";
+    if (existsSync(gitignorePath)) {
+      gitignore = readFileSync(gitignorePath, "utf-8");
+    }
+    if (!gitignore.includes(".env")) {
+      writeFileSync(gitignorePath, gitignore + "\n.env\n");
+      console.log("  ✅ Added .env to .gitignore");
+    }
+  } catch (error) {
+    console.error("\n❌ Failed to create .env file:", error.message);
   }
 }
 

@@ -22,8 +22,9 @@ export class Gitlin {
   /**
    * Fetch all comments on a PR (both issue comments and review comments)
    * Filters out resolved review comment threads
+   * Public for TUI usage
    */
-  private async fetchAllPRComments(
+  async fetchAllPRComments(
     owner: string,
     repo: string,
     prNumber: number,
@@ -307,6 +308,48 @@ export class Gitlin {
       console.error(`Failed to add reaction: ${error}`);
       // Don't fail the whole process if reaction fails
     }
+  }
+
+  // ============================================
+  // TUI Helper Methods
+  // ============================================
+
+  /**
+   * Parse selected comments into issues using AI
+   * For TUI usage - allows parsing a subset of comments
+   */
+  async parseSelectedComments(
+    comments: CommentData[],
+    context: { owner: string; repo: string; prNumber?: number },
+  ) {
+    const commentBody = comments.map((c) => c.body).join("\n\n---\n\n");
+    const linearLabels = await this.linearClient.getAvailableLabels();
+    return this.aiParser.parseIssues(
+      {
+        owner: context.owner,
+        repo: context.repo,
+        prNumber: context.prNumber,
+        commentBody,
+      },
+      linearLabels,
+    );
+  }
+
+  /**
+   * Get available Linear labels for the TUI
+   */
+  async getAvailableLabels(): Promise<string[]> {
+    return this.linearClient.getAvailableLabels();
+  }
+
+  /**
+   * Create issues in Linear - exposed for TUI
+   */
+  async createIssues(
+    issues: import("./types.js").ParsedIssue[],
+    prUrl?: string,
+  ) {
+    return this.linearClient.createIssues(issues, prUrl);
   }
 }
 
