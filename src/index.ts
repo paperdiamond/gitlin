@@ -108,7 +108,7 @@ export class Gitlin {
     }
 
     console.log(
-      `Collected ${allComments.length} unresolved comments (${issueComments.data.length} issue comments, ${allComments.filter(c => c.type === "review").length} unresolved review comments)`,
+      `Collected ${allComments.length} unresolved comments (${issueComments.data.length} issue comments, ${allComments.filter((c) => c.type === "review").length} unresolved review comments)`,
     );
 
     return allComments;
@@ -132,7 +132,9 @@ export class Gitlin {
       // Check if any issue has our tracking marker
       for (const issue of existingIssues) {
         if (issue.description?.includes(`<!-- gitlin:pr:${prMarker} -->`)) {
-          console.log(`PR already processed - found ${existingIssues.length} existing issues`);
+          console.log(
+            `PR already processed - found ${existingIssues.length} existing issues`,
+          );
           return true;
         }
       }
@@ -181,7 +183,7 @@ export class Gitlin {
         comments = allComments;
 
         // Combine all comments with separators
-        commentBody = comments.map(c => c.body).join("\n\n---\n\n");
+        commentBody = comments.map((c) => c.body).join("\n\n---\n\n");
         console.log(
           `Analyzing ${comments.length} comments (${commentBody.length} characters)`,
         );

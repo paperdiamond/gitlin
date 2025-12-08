@@ -6,6 +6,11 @@ on:
   pull_request_review_comment:
     types: [created]
 
+# Prevent duplicate runs for the same comment
+concurrency:
+  group: gitlin-${{ github.event.comment.id }}
+  cancel-in-progress: false
+
 jobs:
   create-issues:
     # Only run if comment contains the trigger

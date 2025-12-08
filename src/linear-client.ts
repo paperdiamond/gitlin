@@ -56,7 +56,9 @@ export class LinearClient {
 
       try {
         const linearIssue = await this.createIssue(issue, createdIssues, prUrl);
-        console.log(`[${i + 1}/${issues.length}] ✓ CREATED: ${linearIssue.identifier} - ${linearIssue.url}`);
+        console.log(
+          `[${i + 1}/${issues.length}] ✓ CREATED: ${linearIssue.identifier} - ${linearIssue.url}`,
+        );
 
         result.issues.push({
           title: issue.title,
@@ -147,7 +149,7 @@ export class LinearClient {
       description += `\n\n---\n\n**Related PR:** ${prUrl}`;
       // Add hidden tracking marker for duplicate detection
       // Format: <!-- gitlin:pr:owner/repo/pull/123 -->
-      description += `\n<!-- gitlin:pr:${prUrl.replace('https://github.com/', '')} -->`;
+      description += `\n<!-- gitlin:pr:${prUrl.replace("https://github.com/", "")} -->`;
     }
 
     // Refresh cache if needed
