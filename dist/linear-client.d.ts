@@ -13,6 +13,11 @@ export declare class LinearClient {
      */
     findIssuesByPRUrl(prUrl: string): Promise<Issue[]>;
     /**
+     * Find existing issues that reference specific comment URLs
+     * Returns a map of comment URL -> Linear issue URL
+     */
+    findIssuesByCommentUrls(commentUrls: string[]): Promise<Map<string, string>>;
+    /**
      * Create multiple Linear issues from parsed data
      */
     createIssues(issues: ParsedIssue[], prUrl?: string): Promise<CreateIssuesResult>;

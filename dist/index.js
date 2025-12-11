@@ -18,6 +18,7 @@ export class Gitlin {
     /**
      * Fetch all comments on a PR (both issue comments and review comments)
      * Filters out resolved review comment threads
+     * Public for TUI usage
      */
     async fetchAllPRComments(owner, repo, prNumber) {
         console.log(`Fetching all comments from PR #${prNumber}...`);
@@ -90,7 +91,7 @@ export class Gitlin {
                 });
             }
         }
-        console.log(`Collected ${allComments.length} unresolved comments (${issueComments.data.length} issue comments, ${allComments.filter(c => c.type === "review").length} unresolved review comments)`);
+        console.log(`Collected ${allComments.length} unresolved comments (${issueComments.data.length} issue comments, ${allComments.filter((c) => c.type === "review").length} unresolved review comments)`);
         return allComments;
     }
     /**
@@ -138,7 +139,7 @@ export class Gitlin {
                 }
                 comments = allComments;
                 // Combine all comments with separators
-                commentBody = comments.map(c => c.body).join("\n\n---\n\n");
+                commentBody = comments.map((c) => c.body).join("\n\n---\n\n");
                 console.log(`Analyzing ${comments.length} comments (${commentBody.length} characters)`);
             }
             // Fetch Linear labels BEFORE AI parsing
@@ -226,6 +227,48 @@ export class Gitlin {
             console.error(`Failed to add reaction: ${error}`);
             // Don't fail the whole process if reaction fails
         }
+    }
+    // ============================================
+    // TUI Helper Methods
+    // ============================================
+    /**
+     * Parse selected comments into issues using AI
+     * For TUI usage - allows parsing a subset of comments
+     */
+    async parseSelectedComments(comments, context) {
+        const commentBody = comments.map((c) => c.body).join("\n\n---\n\n");
+        const linearLabels = await this.linearClient.getAvailableLabels();
+        return this.aiParser.parseIssues({
+            owner: context.owner,
+            repo: context.repo,
+            prNumber: context.prNumber,
+            commentBody,
+        }, linearLabels);
+    }
+    /**
+     * Get available Linear labels for the TUI
+     */
+    async getAvailableLabels() {
+        return this.linearClient.getAvailableLabels();
+    }
+    /**
+     * Create issues in Linear - exposed for TUI
+     */
+    async createIssues(issues, prUrl) {
+        return this.linearClient.createIssues(issues, prUrl);
+    }
+    /**
+     * Check which comments already have Linear tickets
+     * Returns comments with hasLinearTicket and linearUrl populated
+     */
+    async checkExistingTickets(comments) {
+        const commentUrls = comments.map((c) => c.htmlUrl);
+        const existingTickets = await this.linearClient.findIssuesByCommentUrls(commentUrls);
+        return comments.map((comment) => ({
+            ...comment,
+            hasLinearTicket: existingTickets.has(comment.htmlUrl),
+            linearUrl: existingTickets.get(comment.htmlUrl),
+        }));
     }
 }
 /**

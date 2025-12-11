@@ -56,6 +56,10 @@ export interface CommentData {
   id: number;
   htmlUrl: string;
   type: "issue" | "review";
+  /** Whether this comment already has a Linear ticket */
+  hasLinearTicket?: boolean;
+  /** The Linear issue URL if it exists */
+  linearUrl?: string;
 }
 
 /**
