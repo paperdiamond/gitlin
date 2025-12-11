@@ -18,6 +18,7 @@ Stop manually copying tasks from code reviews into Linear. Just comment `/create
 - 🏷️ **Intelligent Labels** - AI receives Linear's available labels for accurate suggestions, automatic tagging
 - 🔄 **Duplicate Detection** - Tracks processed comments to prevent creating duplicate issues on multiple runs
 - 🔍 **Automatic Comment Gathering** - Fetches and analyzes all unresolved PR comments in one operation
+- 🖥️ **Interactive TUI** - Terminal interface for browsing, selecting, and editing issues before creation
 
 ## Quick Start
 
@@ -73,7 +74,31 @@ Go to your repository's Settings → Secrets → Actions and add:
 - `LINEAR_TEAM_ID` - Your Linear team UUID (get it by running `node scripts/get-team-id.js` in the gitlin directory)
 - `ANTHROPIC_API_KEY` - Get from https://console.anthropic.com/
 
-### Use It!
+### Interactive TUI Mode
+
+For a more hands-on experience, use the interactive Terminal User Interface:
+
+```bash
+cd .gitlin
+pnpm tui
+```
+
+The TUI lets you:
+- 📝 **Browse PR comments** - View all unresolved comments on a PR
+- ✅ **Select which comments** to create issues from
+- ✏️ **Edit issue details** before creation (title, description, priority, effort)
+- 👀 **Preview issues** before submitting to Linear
+- 🚀 **Batch create** multiple issues at once
+
+**Keyboard shortcuts:**
+- `↑/↓` or `j/k` - Navigate
+- `Space` - Select/deselect item
+- `Enter` - Confirm selection
+- `Tab` - Switch between fields
+- `Esc` - Go back / Cancel
+- `q` - Quit
+
+### Use It (GitHub Action)
 
 Comment `/create-issues` on any PR or issue, and the bot will:
 1. **Automatically fetch all unresolved comments** on the PR (both issue comments and review comments)
@@ -287,9 +312,9 @@ This pays for itself immediately by saving 5-10 minutes per code review.
 - [x] Duplicate detection (tracks processed comments)
 - [x] Automatic comment gathering (fetches all unresolved PR comments)
 - [x] Conservative priority assignment (prevents over-prioritization)
+- [x] Interactive TUI for manual issue selection
 
 ### Planned
-- [ ] Interactive TUI for manual comment selection
 - [ ] Sub-issue hierarchy support
 - [ ] Support for multiple Linear teams
 - [ ] Slack integration
